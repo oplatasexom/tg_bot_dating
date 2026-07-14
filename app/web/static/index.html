@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dating Bot - Админ панель</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .ad-card {
+            transition: all 0.3s ease;
+        }
+        .ad-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .weight-slider {
+            width: 100%;
+            accent-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="app" class="min-h-screen">
+        <!-- Шапка -->
+        <nav class="bg-white shadow-sm border-b">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📢</span>
+                    <h1 class="text-xl font-bold text-gray-800">Dating Bot Admin</h1>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="userName" class="text-sm text-gray-600"></span>
+                    <button onclick="logout()" class="text-sm text-red-500 hover:text-red-700">Выйти</button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Контент -->
+        <div class="max-w-7xl mx-auto px-4 py-6">
+            <!-- Логин форма -->
+            <div id="loginForm" class="max-w-md mx-auto bg-white rounded-xl shadow-md p-8 mt-20">
+                <h2 class="text-2xl font-bold text-center mb-6">🔐 Вход в админку</h2>
+                <input id="loginInput" type="text" placeholder="Логин" class="w-full px-4 py-2 border rounded-lg mb-3">
+                <input id="passwordInput" type="password" placeholder="Пароль" class="w-full px-4 py-2 border rounded-lg mb-4">
+                <button onclick="login()" class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition">
+                    Войти
+                </button>
+            </div>
+
+            <!-- Основной контент -->
+            <div id="mainContent" style="display:none;">
+                <!-- Статистика -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-white rounded-xl shadow-sm p-6 border">
+                        <p class="text-sm text-gray-500">Всего показов</p>
+                        <p id="totalViews" class="text-3xl font-bold">0</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm p-6 border">
+                        <p class="text-sm text-gray-500">Кликов</p>
+                        <p id="totalClicks" class="text-3xl font-bold">0</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm p-6 border">
+                        <p class="text-sm text-gray-500">CTR</p>
+                        <p id="totalCtr" class="text-3xl font-bold">0%</p>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-sm p-6 border">
+                        <p class="text-sm text-gray-500">Активных объявлений</p>
+                        <p id="activeAds" class="text-3xl font-bold">0</p>
+                    </div>
+                </div>
+
+                <!-- Настройки -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border mb-6">
+                    <h3 class="font-bold mb-4">⚙️ Настройки рекламы</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="text-sm text-gray-600">Частота (через сколько анкет)</label>
+                            <input id="adInterval" type="number" class="w-full px-3 py-2 border rounded-lg mt-1">
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-600">Задержка (сек, нельзя пропустить)</label>
+                            <input id="cooldown" type="number" class="w-full px-3 py-2 border rounded-lg mt-1">
+                        </div>
+                        <div class="flex items-end gap-3">
+                            <button onclick="saveConfig()" class="bg-green-500 text-white px-4 py-2 rounded-lg hover:bg-green-600 transition">
+                                Сохранить
+                            </button>
+                            <label class="flex items-center gap-2">
+                                <input id="adEnabled" type="checkbox" class="w-5 h-5">
+                                <span class="text-sm">Реклама включена</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопка добавления -->
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">📋 Рекламные объявления</h2>
+                    <button onclick="openAddModal()" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition">
+                        + Добавить
+                    </button>
+                </div>
+
+                <!-- Список рекламы -->
+                <div id="adsList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Карточки рекламы будут здесь -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка добавления -->
+    <div id="addModal" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4">📢 Новая реклама</h3>
+            <form id="addForm" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Название (для админа)</label>
+                    <input name="name" type="text" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Тип</label>
+                    <select name="media_type" class="w-full px-3 py-2 border rounded-lg">
+                        <option value="photo">Фото</option>
+                        <option value="video">Видео</option>
+                        <option value="gif">GIF</option>
+                        <option value="text">Текст</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Файл (фото/видео)</label>
+                    <input name="file" type="file" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Текст рекламы</label>
+                    <textarea name="caption" rows="2" class="w-full px-3 py-2 border rounded-lg"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Ссылка</label>
+                    <input name="link_url" type="url" class="w-full px-3 py-2 border rounded-lg" placeholder="https://...">
+                </div>
+                <div class="mb-3">
+                    <label class="text-sm text-gray-600">Вес (1-100, чем больше тем чаще)</label>
+                    <input name="weight" type="number" value="10" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <div class="flex gap-3 mt-4">
+                    <button type="submit" class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition">
+                        Создать
+                    </button>
+                    <button type="button" onclick="closeAddModal()" class="bg-gray-300 px-6 py-2 rounded-lg hover:bg-gray-400 transition">
+                        Отмена
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ============ ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ============
+        let token = localStorage.getItem('token');
+        let adsData = [];
+
+        // ============ АВТОРИЗАЦИЯ ============
+        function login() {
+            const username = document.getElementById('loginInput').value;
+            const password = document.getElementById('passwordInput').value;
+            
+            fetch(`/api/auth/login?username=${username}&password=${password}`, {
+                method: 'POST'
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.access_token) {
+                    token = data.access_token;
+                    localStorage.setItem('token', token);
+                    showMain();
+                } else {
+                    alert('Неверный логин или пароль');
+                }
+            })
+            .catch(() => alert('Ошибка входа'));
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            token = null;
+            document.getElementById('loginForm').style.display = 'block';
+            document.getElementById('mainContent').style.display = 'none';
+        }
+
+        function showMain() {
+            document.getElementById('loginForm').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+            loadAllData();
+        }
+
+        // ============ ЗАГРУЗКА ДАННЫХ ============
+        function loadAllData() {
+            loadAds();
+            loadStats();
+            loadConfig();
+        }
+
+        async function loadStats() {
+            const r = await fetch('/api/stats', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await r.json();
+            
+            document.getElementById('totalViews').textContent = data.total_impressions || 0;
+            document.getElementById('totalClicks').textContent = data.clicks || 0;
+            document.getElementById('totalCtr').textContent = (data.ctr || 0) + '%';
+            document.getElementById('activeAds').textContent = data.active_ads || 0;
+        }
+
+        async function loadConfig() {
+            const r = await fetch('/api/config', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const config = await r.json();
+            document.getElementById('adInterval').value = config.ad_interval || 10;
+            document.getElementById('cooldown').value = config.cooldown_seconds || 5;
+            document.getElementById('adEnabled').checked = config.is_enabled !== false;
+        }
+
+        async function saveConfig() {
+            const data = {
+                ad_interval: parseInt(document.getElementById('adInterval').value) || 10,
+                cooldown_seconds: parseInt(document.getElementById('cooldown').value) || 5,
+                is_enabled: document.getElementById('adEnabled').checked
+            };
+            
+            await fetch('/api/config', {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            alert('✅ Настройки сохранены');
+        }
+
+        // ============ УПРАВЛЕНИЕ РЕКЛАМОЙ ============
+        async function loadAds() {
+            const r = await fetch('/api/ads', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            adsData = await r.json();
+            renderAds();
+        }
+
+        function renderAds() {
+            const container = document.getElementById('adsList');
+            if (!adsData.length) {
+                container.innerHTML = '<div class="col-span-2 text-center text-gray-500 py-10">Нет объявлений</div>';
+                return;
+            }
+            
+            container.innerHTML = adsData.map(ad => `
+                <div class="ad-card bg-white rounded-xl shadow-sm border p-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-bold">${ad.name || 'Без названия'}</div>
+                            <div class="text-sm text-gray-500">ID: ${ad.id} • ${ad.media_type}</div>
+                            ${ad.caption ? `<div class="text-sm text-gray-600 mt-1">${ad.caption.substring(0, 60)}...</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleAd(${ad.id})" class="text-sm px-2 py-1 rounded ${ad.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}">
+                                ${ad.is_active ? '✅ Активна' : '❌ Неактивна'}
+                            </button>
+                            <button onclick="deleteAd(${ad.id})" class="text-red-500 hover:text-red-700">🗑</button>
+                        </div>
+                    </div>
+                    <div class="mt-3 grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                            <span class="text-gray-500">Вес:</span>
+                            <input type="range" min="1" max="100" value="${ad.weight}" 
+                                   onchange="updateWeight(${ad.id}, this.value)"
+                                   class="weight-slider w-20">
+                            <span class="ml-1 font-bold">${ad.weight}</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-500">Показов:</span>
+                            <span class="font-medium">${ad.views || 0}</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-500">Кликов:</span>
+                            <span class="font-medium">${ad.clicks || 0}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function updateWeight(id, weight) {
+            await fetch(`/api/ads/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ weight: parseInt(weight) })
+            });
+        }
+
+        async function toggleAd(id) {
+            const ad = adsData.find(a => a.id === id);
+            if (!ad) return;
+            
+            await fetch(`/api/ads/${id}`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ is_active: !ad.is_active })
+            });
+            loadAds();
+        }
+
+        async function deleteAd(id) {
+            if (!confirm('Удалить рекламу?')) return;
+            await fetch(`/api/ads/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            loadAds();
+        }
+
+        // ============ МОДАЛКА ДОБАВЛЕНИЯ ============
+        function openAddModal() {
+            document.getElementById('addModal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+        }
+
+        document.getElementById('addForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const r = await fetch('/api/ads', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
+            });
+            
+            if (r.ok) {
+                closeAddModal();
+                loadAds();
+                e.target.reset();
+                alert('✅ Реклама добавлена');
+            } else {
+                alert('❌ Ошибка');
+            }
+        });
+
+        // ============ ИНИЦИАЛИЗАЦИЯ ============
+        if (token) {
+            showMain();
+        } else {
+            document.getElementById('loginForm').style.display = 'block';
+        }
+
+        // Обновляем статистику каждые 30 секунд
+        setInterval(loadStats, 30000);
+    </script>
+</body>
+</html>
